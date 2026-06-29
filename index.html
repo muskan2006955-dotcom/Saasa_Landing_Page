@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Figma-like Advance Workspace Canvas</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #F5F5F5;
+        }
+
+        /* Top Header Control Bar */
+        .top-bar {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            right: 20px;
+            background: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .project-title {
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Control Panel inside Top Bar */
+        .controls-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        /* Number Zoom Dropdown Selection */
+        .zoom-select {
+            padding: 6px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            border: 1px solid #D9D9D9;
+            border-radius: 4px;
+            background: #FAFAFA;
+            color: #333;
+            cursor: pointer;
+            outline: none;
+        }
+        .zoom-select:hover {
+            border-color: #18A0FB;
+        }
+
+        /* =======================================================
+           MOBILE RESPONSIVENESS MEDIA QUERY
+           ======================================================= */
+        @media (max-width: 600px) {
+            .top-bar {
+                top: 10px;
+                left: 10px;
+                right: 10px;
+                padding: 10px 15px;
+                flex-direction: column; /* Mobile par content ek ke niche ek aayega */
+                align-items: flex-start;
+                gap: 8px;
+            }
+
+            .project-title {
+                font-size: 14px;
+                white-space: normal; /* Title long hone par niche wrap ho sake */
+                width: 100%;
+            }
+
+            .controls-right {
+                width: 100%;
+                justify-content: space-between; /* Dropdown aur label width adjust karega */
+            }
+            
+            .zoom-select {
+                padding: 4px 8px;
+                font-size: 13px;
+            }
+        }
+
+        /* Viewport Window */
+        #viewport {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: auto; 
+            background-color: #E5E5E5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Infinite Canvas Layer */
+        #canvas {
+            position: absolute;
+            width: 6000px; 
+            height: 6000px;
+            background-color: #E5E5E5;
+            transform-origin: center center;
+            display: flex;
+            justify-content: center;  
+            align-items: center; 
+            gap: 60px;
+        }
+
+        /* Cursor States based on Tools */
+        .hand-mode { cursor: grab; }
+        .hand-mode:active { cursor: grabbing; }
+        .select-mode { cursor: default; }
+
+        /* Figma Columns Setup */
+        .page-column {
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+        }
+
+        .column-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #9747FF;
+            margin-bottom: 5px;
+            text-align: center;
+        }
+
+        /* Page Layout Templates */
+        .page-card {
+            background: white;
+            width: 320px; 
+            height: 550px;
+            border-radius: 6px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            border: 1px solid #CCCCCC;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 5th Column small width class */
+        .page-column.narrow-column .page-card {
+            width: 220px; 
+        }
+
+        .page-card:hover {
+            box-shadow: 0 0 0 3px #18A0FB;
+        }
+
+        /* Dummy Mockup Elements inside Cards */
+        .card-header { background: #0F2D4A; height: 55px; width: 100%; }
+        .card-hero { background: #1D3E61; height: 140px; margin: 15px; border-radius: 4px; }
+        .card-content { padding: 0 15px 15px 15px; flex-grow: 1; display: flex; flex-direction: column; gap: 12px; }
+        .line { height: 12px; background: #E2E8F0; border-radius: 4px; width: 100%; }
+        .line.short { width: 50%; }
+        .line.medium { width: 75%; }
+        .card-footer { height: 50px; background: #F7FAFC; border-top: 1px solid #EDF2F7; margin-top: auto; }
+
+        /* Floating Navigation Toolbar */
+        .floating-toolbar {
+            position: absolute;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            box-shadow: 0 6px 25px rgba(0,0,0,0.12);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .btn-tool {
+            background: none;
+            border: none;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: #4A5568;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-tool:hover, .btn-tool.active {
+            background: #EDF2F7;
+            color: #18A0FB;
+        }
+    </style>
+</head>
+<body class="hand-mode">
+
+    <div class="top-bar">
+        <div class="project-title">
+            <i class="fa-brands fa-figma" style="color: #F24E1E; font-size: 18px;"></i>
+            <span>Whitespace - SaaS Landing Page</span>
+        </div>
+        
+        <div class="controls-right">
+            <label style="font-size: 13px; font-weight: 600; color: #666;">Zoom To Number:</label>
+            <select class="zoom-select" id="numberZoomSelect">
+                <option value="0.12" selected>12% (Perfect Centered)</option>
+                <option value="0.30">30%</option>
+                <option value="0.50">50%</option>
+                <option value="0.75">75%</option>
+                <option value="1.00">100% (Normal)</option>
+                <option value="1.50">150%</option>
+                <option value="2.00">200%</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="viewport">
+        <div id="canvas"></div>
+    </div>
+
+    <div class="floating-toolbar">
+        <button class="btn-tool active" id="btnHand" title="Hand Tool (Pan Workspace)">
+            <i class="fa-solid fa-hand"></i>
+        </button>
+        <button class="btn-tool" id="btnSelect" title="Pointer Select Tool">
+            <i class="fa-solid fa-arrow-pointer"></i>
+        </button>
+        <div style="width: 1px; height: 24px; background: #E2E8F0; margin: 0 4px;"></div>
+        <button class="btn-tool" id="btnZoomOut" title="Zoom Out"><i class="fa-solid fa-minus"></i></button>
+        <button class="btn-tool" id="btnZoomIn" title="Zoom In"><i class="fa-solid fa-plus"></i></button>
+        <button class="btn-tool" id="btnCenter" title="Reset Layout Position"><i class="fa-solid fa-compress"></i></button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const viewport = document.getElementById('viewport');
+        const numberZoomSelect = document.getElementById('numberZoomSelect');
+        const btnHand = document.getElementById('btnHand');
+        const btnSelect = document.getElementById('btnSelect');
+        const btnZoomIn = document.getElementById('btnZoomIn');
+        const btnZoomOut = document.getElementById('btnZoomOut');
+        const btnCenter = document.getElementById('btnCenter');
+
+        // --- Render Dynamic 6 Columns Grid Layout ---
+        const totalCols = 6; 
+
+        for (let i = 0; i < totalCols; i++) {
+            const colElement = document.createElement('div');
+            
+            if (i === 4) {
+                colElement.className = 'page-column narrow-column';
+            } else {
+                colElement.className = 'page-column';
+            }
+            
+            const title = document.createElement('div');
+            title.className = 'column-title';
+            title.innerHTML = `&#9670; Section Flow ${i+1}`;
+            colElement.appendChild(title);
+
+            let dynamicRows = (i === 3 || i === 4) ? 6 : 4; 
+
+            for (let j = 0; j < dynamicRows; j++) {
+                const card = document.createElement('div');
+                card.className = 'page-card';
+                card.innerHTML = `
+                    <div class="card-header"></div>
+                    <div class="card-hero"></div>
+                    <div class="card-content">
+                        <div class="line" style="height:18px; background:#CBD5E0; width:40%;"></div>
+                        <div class="line"></div>
+                        <div class="line class=medium"></div>
+                        <div class="line class=short"></div>
+                        <div class="line" style="margin-top:auto; height:35px; background:#18A0FB; border-radius:4px;"></div>
+                    </div>
+                    <div class="card-footer"></div>
+                `;
+                colElement.appendChild(card);
+            }
+            canvas.appendChild(colElement);
+        }
+
+        // --- Workspace Matrix Configurations ---
+        let currentZoom = 0.12; 
+        let panX = 0;          
+        let panY = 0; 
+        let currentTool = 'hand'; 
+        let isPanning = false;
+        let startX, startY;
+
+        function applyTransformation() {
+            canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${currentZoom})`;
+            
+            let exists = false;
+            for(let opt of numberZoomSelect.options){
+                if(parseFloat(opt.value).toFixed(2) == currentZoom.toFixed(2)){
+                    numberZoomSelect.value = opt.value;
+                    exists = true;
+                }
+            }
+            if(!exists) {
+                numberZoomSelect.value = "";
+            }
+        }
+
+        applyTransformation();
+
+        // Dropdown Changer
+        numberZoomSelect.addEventListener('change', (e) => {
+            if(e.target.value) {
+                currentZoom = parseFloat(e.target.value);
+                applyTransformation();
+            }
+        });
+
+        // Tool Switching Logics 
+        btnHand.addEventListener('click', () => {
+            currentTool = 'hand';
+            document.body.className = 'hand-mode';
+            btnHand.classList.add('active');
+            btnSelect.classList.remove('active');
+        });
+
+        btnSelect.addEventListener('click', () => {
+            currentTool = 'select';
+            document.body.className = 'select-mode';
+            btnSelect.classList.add('active');
+            btnHand.classList.remove('active');
+        });
+
+        // Pan Movement Handling
+        viewport.addEventListener('mousedown', (e) => {
+            if (currentTool !== 'hand') return;
+            isPanning = true;
+            startX = e.clientX - panX;
+            startY = e.clientY - panY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isPanning || currentTool !== 'hand') return;
+            panX = e.clientX - startX;
+            panY = e.clientY - startY;
+            applyTransformation();
+        });
+
+        window.addEventListener('mouseup', () => {
+            isPanning = false;
+        });
+
+        // Zoom Buttons Matrix 
+        btnZoomIn.addEventListener('click', () => {
+            currentZoom = Math.min(3.0, currentZoom + 0.12);
+            applyTransformation();
+        });
+
+        btnZoomOut.addEventListener('click', () => {
+            currentZoom = Math.max(0.05, currentZoom - 0.12);
+            applyTransformation();
+        });
+
+        btnCenter.addEventListener('click', () => {
+            currentZoom = 0.12;
+            panX = 0;
+            panY = 0;
+            applyTransformation();
+        });
+
+        // Interactive Scroll Wheel Multiplier
+        viewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.1 : 0.9;
+            let targetZoom = currentZoom * factor;
+            
+            currentZoom = Math.max(0.05, Math.min(3.0, targetZoom));
+            applyTransformation();
+        }, { passive: false });
+
+    </script>
+</body>
+</html>
